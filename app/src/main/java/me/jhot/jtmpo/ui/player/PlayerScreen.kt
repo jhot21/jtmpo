@@ -11,10 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
@@ -55,29 +53,28 @@ import androidx.compose.ui.unit.Velocity
 import kotlin.math.roundToInt
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -107,6 +104,7 @@ import me.jhot.jtmpo.domain.EffectiveSong
 import me.jhot.jtmpo.ui.components.JtmpoSnackbarHost
 import me.jhot.jtmpo.ui.components.TempoCard
 import me.jhot.jtmpo.ui.components.TempoCardStyle
+import me.jhot.jtmpo.ui.components.artworkButtonColors
 import me.jhot.jtmpo.ui.components.coverAccent
 import me.jhot.jtmpo.ui.components.coverColors
 import me.jhot.jtmpo.ui.edit.EditSongSheet
@@ -311,7 +309,7 @@ private fun PlayerContent(
                         // overflows and the player scrolls.
                         ArtworkColumn(
                             artworkFloor = PlayerHeaderHeight + topInset + TempoCardMinHeight,
-                            // Children after the artwork: title block, pills, notes, then the Unsaved bar (never dropped).
+                            // Children after the artwork: title block, pills, notes.
                             // On a small screen the notes go first, then the pills, then the title block.
                             dropOrder = listOf(3, 2, 1),
                             modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).heightIn(min = viewportHeight),
@@ -326,14 +324,32 @@ private fun PlayerContent(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Header(ui, onBack, topInset, progress = ::openProgress)
-                                TempoCard(
-                                    modifier = Modifier.weight(1f, fill = false).heightIn(min = TempoCardMinHeight).padding(horizontal = 28.dp),
-                                    tempo = ui.tempo,
-                                    unitLabel = ui.tempoUnit,
-                                    pulses = pulses,
-                                    style = TempoCardStyle.OnArtwork,
-                                    onTempo = { tempo -> if (editUi?.loaded == true) editVm.setTempo(tempo) },
-                                )
+                                Box(Modifier.weight(1f, fill = false).heightIn(min = TempoCardMinHeight), propagateMinConstraints = true) {
+                                    TempoCard(
+                                        modifier = Modifier.padding(horizontal = 28.dp),
+                                        tempo = ui.tempo,
+                                        unitLabel = ui.tempoUnit,
+                                        pulses = pulses,
+                                        style = TempoCardStyle.OnArtwork,
+                                        onTempo = { tempo -> if (editUi?.loaded == true) editVm.setTempo(tempo) },
+                                    )
+                                    // Drawn over the artwork's corners, so showing or hiding them moves nothing. Its own box,
+                                    // because the one around it passes its minimum size on to every child.
+                                    Box(Modifier.matchParentSize()) {
+                                        UnsavedActions(
+                                            visible = ui.unsaved && editVm != null,
+                                            enabled = editUi?.loaded == true,
+                                            setlistName = ui.setlistName,
+                                            onRevert = {
+                                                editVm?.revert()
+                                                generation++
+                                            },
+                                            // A save finishes the view model; a fresh one takes over once it is done.
+                                            onSaveSetlist = { scope.launch { editVm?.saveToSetlist()?.join(); generation++ } },
+                                            onSaveLibrary = { scope.launch { editVm?.saveToLibrary()?.join(); generation++ } },
+                                        )
+                                    }
+                                }
                             }
                             TitleBlock(ui, progress = ::openProgress)
                             Chips(
@@ -353,18 +369,6 @@ private fun PlayerContent(
                                     }
                                 },
                             )
-                            if (ui.unsaved && editVm != null) {
-                                UnsavedBar(
-                                    enabled = editUi?.loaded == true,
-                                    // A save finishes the view model; a fresh one takes over once it is done.
-                                    onSaveSetlist = { scope.launch { editVm.saveToSetlist()?.join(); generation++ } },
-                                    onSaveLibrary = { scope.launch { editVm.saveToLibrary()?.join(); generation++ } },
-                                    onRevert = {
-                                        editVm.revert()
-                                        generation++
-                                    },
-                                )
-                            }
                         }
                     }
                 }
@@ -603,26 +607,74 @@ private fun Chips(ui: PlayerUi, progress: () -> Float, onEdit: () -> Unit) {
     }
 }
 
+/**
+ * Revert (top left) and Save (top right) for an unsaved tempo or rhythm change, styled like the -/+ buttons. They fade in
+ * and out over the artwork, so the layout never moves when the first tap makes a change. Save opens a menu with the two
+ * places to keep it.
+ */
 @Composable
-private fun UnsavedBar(enabled: Boolean, onSaveSetlist: () -> Unit, onSaveLibrary: () -> Unit, onRevert: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Unsaved change", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-        // Two rows: three buttons in one row clipped "Save to setlist" on a 411 dp phone at larger font
-        // scales. Labels may wrap to two lines rather than being cut off; every target stays >= 48 dp tall.
-        val padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-        Row(
-            Modifier.fillMaxWidth().widthIn(max = 480.dp).padding(top = 4.dp).height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Button(onSaveSetlist, Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp), enabled = enabled, contentPadding = padding) {
-                Text("Save to setlist", textAlign = TextAlign.Center, maxLines = 2)
-            }
-            OutlinedButton(onSaveLibrary, Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp), enabled = enabled, contentPadding = padding) {
-                Text("Save to library", textAlign = TextAlign.Center, maxLines = 2)
+private fun BoxScope.UnsavedActions(
+    visible: Boolean,
+    enabled: Boolean,
+    setlistName: String,
+    onRevert: () -> Unit,
+    onSaveSetlist: () -> Unit,
+    onSaveLibrary: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(visible) { if (!visible) menuOpen = false }
+    val fade = tween<Float>(150)
+    AnimatedVisibility(
+        visible,
+        Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 8.dp),
+        enter = fadeIn(fade),
+        exit = fadeOut(fade),
+    ) {
+        ArtworkIconButton(R.drawable.ic_revert, stringResource(R.string.revert_changes), enabled, onRevert)
+    }
+    AnimatedVisibility(
+        visible,
+        Modifier.align(Alignment.TopEnd).padding(end = 24.dp, top = 8.dp),
+        enter = fadeIn(fade),
+        exit = fadeOut(fade),
+    ) {
+        Box {
+            ArtworkIconButton(R.drawable.ic_save, stringResource(R.string.save_changes), enabled) { menuOpen = true }
+            DropdownMenu(menuOpen, onDismissRequest = { menuOpen = false }) {
+                SaveMenuItem(stringResource(R.string.save_to_setlist), stringResource(R.string.save_to_setlist_hint, setlistName)) {
+                    menuOpen = false
+                    onSaveSetlist()
+                }
+                SaveMenuItem(stringResource(R.string.save_to_library), stringResource(R.string.save_to_library_hint)) {
+                    menuOpen = false
+                    onSaveLibrary()
+                }
             }
         }
-        TextButton(onRevert, Modifier.heightIn(min = 48.dp), enabled = enabled) { Text("Revert") }
     }
+}
+
+@Composable
+private fun ArtworkIconButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalIconButton(
+        onClick,
+        Modifier.size(52.dp).semantics { contentDescription = description },
+        enabled = enabled,
+        colors = artworkButtonColors(),
+    ) { Icon(painterResource(icon), null, Modifier.size(24.dp)) }
+}
+
+@Composable
+private fun SaveMenuItem(label: String, hint: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                Text(label)
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+        },
+        onClick = onClick,
+    )
 }
 
 @Composable

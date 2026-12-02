@@ -39,6 +39,12 @@
     <string name="up_next">Up next</string>
     <string name="open_setlist">Open the setlist</string>
     <string name="notes_title">Notes</string>
+    <string name="revert_changes">Revert the unsaved change</string>
+    <string name="save_changes">Save the change</string>
+    <string name="save_to_setlist">Save to this setlist</string>
+    <string name="save_to_setlist_hint">%1$s only</string>
+    <string name="save_to_library">Save to library</string>
+    <string name="save_to_library_hint">Every setlist with this song</string>
     <string name="show_full_notes">Show the full notes</string>
     <string name="add_from_library">Add from library</string>
     <string name="edit_time_signature">Time signature %s, tap to edit</string>

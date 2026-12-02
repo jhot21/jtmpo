@@ -181,6 +181,15 @@ fun TempoDragControl(
     }
 }
 
+/** The translucent white round buttons drawn on the player's artwork: the tempo -/+ and the unsaved-change icons. */
+@Composable
+fun artworkButtonColors() = IconButtonDefaults.filledTonalIconButtonColors(
+    containerColor = Color.White.copy(alpha = 0.22f),
+    contentColor = Color.White,
+    disabledContainerColor = Color.White.copy(alpha = 0.12f),
+    disabledContentColor = Color.White.copy(alpha = 0.4f),
+)
+
 @Composable
 private fun StepButton(label: String, description: String, onArtwork: Boolean, onClick: () -> Unit) {
     FilledTonalIconButton(
@@ -188,14 +197,7 @@ private fun StepButton(label: String, description: String, onArtwork: Boolean, o
         modifier = Modifier
             .size(52.dp)
             .semantics { contentDescription = description },
-        colors = if (onArtwork) {
-            IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = Color.White.copy(alpha = 0.22f),
-                contentColor = Color.White,
-            )
-        } else {
-            IconButtonDefaults.filledTonalIconButtonColors()
-        },
+        colors = if (onArtwork) artworkButtonColors() else IconButtonDefaults.filledTonalIconButtonColors(),
     ) {
         Text(label, style = MaterialTheme.typography.headlineSmall)
     }
