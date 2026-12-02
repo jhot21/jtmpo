@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,6 +38,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -94,7 +101,15 @@ fun LibraryScreen(graph: AppGraph, modifier: Modifier = Modifier) {
         if (result == SnackbarResult.ActionPerformed) vm.undoDelete() else vm.dismissUndo()
     }
 
-    Box(modifier.fillMaxSize()) {
+    // The keyboard overlaps the bottom bar as well as this screen, so lift the button only by the part of the
+    // keyboard that rises above this screen's bottom edge.
+    val density = LocalDensity.current
+    val windowHeight = LocalView.current.height
+    var screenBottom by remember { mutableIntStateOf(0) }
+    val imeBottom = WindowInsets.ime.getBottom(density)
+    val fabLift = with(density) { (imeBottom - (windowHeight - screenBottom)).coerceAtLeast(0).toDp() }
+
+    Box(modifier.fillMaxSize().onGloballyPositioned { screenBottom = it.positionInWindow().y.toInt() + it.size.height }) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.Bottom) {
                 Text("Library", style = MaterialTheme.typography.headlineSmall)
@@ -156,7 +171,7 @@ fun LibraryScreen(graph: AppGraph, modifier: Modifier = Modifier) {
             onClick = { editOpens++; editing = EditTarget(null) },
             containerColor = Color.White,
             contentColor = Color.Black,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).offset(y = -fabLift).padding(16.dp),
         ) { Text("＋ New song") }
         JtmpoSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
