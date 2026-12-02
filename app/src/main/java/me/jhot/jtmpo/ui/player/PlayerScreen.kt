@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import kotlin.math.roundToInt
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.platform.LocalDensity
@@ -109,6 +110,7 @@ import me.jhot.jtmpo.ui.edit.EditSongSheet
 import me.jhot.jtmpo.ui.edit.EditSongViewModel
 import me.jhot.jtmpo.ui.setlists.AddSongsSheet
 import me.jhot.jtmpo.ui.theme.SurfaceCard
+import me.jhot.jtmpo.ui.theme.SurfaceRaised
 import me.jhot.jtmpo.ui.theme.TextSecondary
 
 @Composable
@@ -296,9 +298,9 @@ private fun PlayerContent(
                         // overflows and the player scrolls.
                         ArtworkColumn(
                             artworkFloor = PlayerHeaderHeight + topInset + TempoCardMinHeight,
-                            // Children after the artwork: song info, pills, then the Unsaved bar (never dropped). On a
-                            // small screen the pills go first, then the title block.
-                            dropOrder = listOf(2, 1),
+                            // Children after the artwork: title block, pills, notes, then the Unsaved bar (never dropped).
+                            // On a small screen the notes go first, then the pills, then the title block.
+                            dropOrder = listOf(3, 2, 1),
                             modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).heightIn(min = viewportHeight),
                         ) {
                             Column(
@@ -320,7 +322,13 @@ private fun PlayerContent(
                                     onTempo = { tempo -> if (editUi?.loaded == true) editVm.setTempo(tempo) },
                                 )
                             }
-                            SongInfo(
+                            TitleBlock(ui, progress = ::openProgress)
+                            Chips(
+                                ui,
+                                progress = ::openProgress,
+                                onEdit = { if (editUi?.loaded == true) chipEditing = editVm },
+                            )
+                            NotesBlock(
                                 ui,
                                 progress = ::openProgress,
                                 onNotesTap = {
@@ -331,11 +339,6 @@ private fun PlayerContent(
                                         sheet.animateTo(QueueStop.Half)
                                     }
                                 },
-                            )
-                            Chips(
-                                ui,
-                                progress = ::openProgress,
-                                onEdit = { if (editUi?.loaded == true) chipEditing = editVm },
                             )
                             if (ui.unsaved && editVm != null) {
                                 UnsavedBar(
@@ -486,64 +489,75 @@ private fun Header(ui: PlayerUi, onBack: () -> Unit, topInset: Dp, progress: () 
     }
 }
 
+private val SongInfoEnter = fadeIn(tween(SongInfoSlideMillis)) + expandVertically(tween(SongInfoSlideMillis), expandFrom = Alignment.Top)
+private val SongInfoExit = fadeOut(tween(SongInfoSlideMillis)) + shrinkVertically(tween(SongInfoSlideMillis), shrinkTowards = Alignment.Top)
+
+/**
+ * Slides [content] up and fades it out during the first part of the sheet's movement, taking its height with it. Read at
+ * layout and draw time, so a drag never recomposes.
+ */
+private fun Modifier.slideAwayWith(progress: () -> Float): Modifier = this
+    .clipToBounds()
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        val p = slideProgress(progress())
+        val h = (placeable.height * (1f - p)).roundToInt()
+        layout(placeable.width, h) { placeable.place(0, h - placeable.height) }
+    }
+    .graphicsLayer { alpha = 1f - slideProgress(progress()) }
+
+/** Title and artist, left-aligned under the artwork. The title stays when the sheet opens; the artist slides away. */
 @Composable
-private fun SongInfo(ui: PlayerUi, progress: () -> Float, onNotesTap: () -> Unit) {
+private fun TitleBlock(ui: PlayerUi, progress: () -> Float) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).verticalPaddingLerp(16.dp, 4.dp, progress),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.Start,
     ) {
         Text(
             ui.title,
-            Modifier.background(MaterialTheme.colorScheme.background),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Start,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
         )
-        // Artist and notes slide up behind the title and fade out as the setlist opens, taking their height with them.
-        // When the song changes, an artist or notes line that appears or disappears slides the same way (each on its own),
-        // and the tempo card follows because this block's height is part of the column. The last text is kept while a line
-        // slides out, so it does not blank before it is gone.
+        // When the song changes, an artist that appears or disappears slides the same way as the notes (each on its own),
+        // and everything below follows because this block's height is part of the column. The last text is kept while
+        // the line slides out, so it does not blank before it is gone.
         var shownArtist by remember { mutableStateOf(ui.artist) }
-        var shownNotes by remember { mutableStateOf(ui.notes) }
         if (ui.artist != null) shownArtist = ui.artist
-        if (ui.notes != null) shownNotes = ui.notes
-        val enter = fadeIn(tween(SongInfoSlideMillis)) + expandVertically(tween(SongInfoSlideMillis), expandFrom = Alignment.Top)
-        val exit = fadeOut(tween(SongInfoSlideMillis)) + shrinkVertically(tween(SongInfoSlideMillis), shrinkTowards = Alignment.Top)
-        Box(
-            Modifier.fillMaxWidth().clipToBounds()
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-                    val p = slideProgress(progress())
-                    val h = (placeable.height * (1f - p)).roundToInt()
-                    layout(placeable.width, h) { placeable.place(0, h - placeable.height) }
-                }
-                .graphicsLayer { alpha = 1f - slideProgress(progress()) },
-        ) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                AnimatedVisibility(ui.artist != null, enter = enter, exit = exit) {
-                    shownArtist?.let { Text(it, color = TextSecondary, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-                AnimatedVisibility(ui.notes != null, enter = enter, exit = exit) {
-                    shownNotes?.let { notes ->
-                        // Only notes that are cut off are tappable; a tap opens them in full in the sheet.
-                        var truncated by remember(notes) { mutableStateOf(false) }
-                        val showFull = stringResource(R.string.show_full_notes)
-                        Text(
-                            notes,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary,
-                            textAlign = TextAlign.Center,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            onTextLayout = { truncated = it.hasVisualOverflow },
-                            modifier = Modifier
-                                .clickable(enabled = truncated, onClickLabel = showFull, onClick = onNotesTap)
-                                .padding(top = 6.dp),
-                        )
-                    }
-                }
+        Column(Modifier.fillMaxWidth().slideAwayWith(progress)) {
+            AnimatedVisibility(ui.artist != null, enter = SongInfoEnter, exit = SongInfoExit) {
+                shownArtist?.let { Text(it, Modifier.fillMaxWidth(), color = TextSecondary, textAlign = TextAlign.Start, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
+    }
+}
+
+/** The song's notes, below the pills. Only notes that are cut off are tappable; a tap opens them in full in the sheet. */
+@Composable
+private fun NotesBlock(ui: PlayerUi, progress: () -> Float, onNotesTap: () -> Unit) {
+    var shownNotes by remember { mutableStateOf(ui.notes) }
+    if (ui.notes != null) shownNotes = ui.notes
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).slideAwayWith(progress)) {
+        AnimatedVisibility(ui.notes != null, enter = SongInfoEnter, exit = SongInfoExit) {
+            shownNotes?.let { notes ->
+                var truncated by remember(notes) { mutableStateOf(false) }
+                val showFull = stringResource(R.string.show_full_notes)
+                Text(
+                    notes,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Start,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { truncated = it.hasVisualOverflow },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = truncated, onClickLabel = showFull, onClick = onNotesTap)
+                        .padding(top = 6.dp),
+                )
             }
         }
     }
@@ -554,14 +568,15 @@ private const val SongInfoSlideMillis = 350
 @Composable
 private fun Chips(ui: PlayerUi, progress: () -> Float, onEdit: () -> Unit) {
     Row(
-        Modifier.padding(horizontal = 16.dp).verticalPaddingLerp(14.dp, 2.dp, progress),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).verticalPaddingLerp(12.dp, 2.dp, progress),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val chipColors = AssistChipDefaults.assistChipColors(containerColor = SurfaceRaised)
         val sigLabel = stringResource(R.string.edit_time_signature, ui.timeSignature)
-        AssistChip(onClick = onEdit, label = { Text(ui.timeSignature) }, modifier = Modifier.semantics { contentDescription = sigLabel })
+        AssistChip(onClick = onEdit, label = { Text(ui.timeSignature) }, colors = chipColors, border = null, modifier = Modifier.semantics { contentDescription = sigLabel })
         val patLabel = stringResource(R.string.edit_click_pattern, ui.patternLabel)
-        AssistChip(onClick = onEdit, label = { Text("Click ${ui.patternLabel}") }, modifier = Modifier.semantics { contentDescription = patLabel })
+        AssistChip(onClick = onEdit, label = { Text("Click ${ui.patternLabel}") }, colors = chipColors, border = null, modifier = Modifier.semantics { contentDescription = patLabel })
         if (ui.overridden) {
             val badge = stringResource(R.string.overridden_here)
             Surface(
