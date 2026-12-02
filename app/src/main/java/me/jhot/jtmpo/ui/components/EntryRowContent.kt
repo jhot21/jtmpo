@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import me.jhot.jtmpo.R
 import me.jhot.jtmpo.domain.ClickPattern
 import me.jhot.jtmpo.domain.EffectiveSong
-import me.jhot.jtmpo.ui.theme.Accent
+import me.jhot.jtmpo.ui.theme.LocalAccent
 import me.jhot.jtmpo.ui.theme.Surface0
 import me.jhot.jtmpo.ui.theme.SurfaceRaised
 import me.jhot.jtmpo.ui.theme.TextSecondary
@@ -63,12 +63,12 @@ fun EntryRowContent(
         }
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (highlighted) Text("● ", color = Accent, style = MaterialTheme.typography.bodyLarge)
+                if (highlighted) Text("● ", color = LocalAccent.current, style = MaterialTheme.typography.bodyLarge)
                 Text(entry.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (entry.rhythmOverridden || entry.notesOverridden) {
-                    Text("● set  ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                    Text("● set  ", style = MaterialTheme.typography.bodySmall, color = LocalAccent.current)
                 }
                 Text(
                     detailLine(entry),

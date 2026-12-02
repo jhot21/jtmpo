@@ -71,6 +71,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -98,6 +99,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.jhot.jtmpo.AppGraph
 import me.jhot.jtmpo.R
@@ -105,18 +107,29 @@ import me.jhot.jtmpo.domain.EffectiveSong
 import me.jhot.jtmpo.ui.components.JtmpoSnackbarHost
 import me.jhot.jtmpo.ui.components.TempoCard
 import me.jhot.jtmpo.ui.components.TempoCardStyle
+import me.jhot.jtmpo.ui.components.coverAccent
 import me.jhot.jtmpo.ui.components.coverColors
 import me.jhot.jtmpo.ui.edit.EditSongSheet
 import me.jhot.jtmpo.ui.edit.EditSongViewModel
 import me.jhot.jtmpo.ui.setlists.AddSongsSheet
+import me.jhot.jtmpo.ui.theme.Accent
+import me.jhot.jtmpo.ui.theme.LocalAccent
 import me.jhot.jtmpo.ui.theme.SurfaceCard
 import me.jhot.jtmpo.ui.theme.SurfaceRaised
 import me.jhot.jtmpo.ui.theme.TextSecondary
+import me.jhot.jtmpo.ui.theme.accentContainer
+import me.jhot.jtmpo.ui.theme.onAccentContainer
 
 @Composable
 fun PlayerScreen(graph: AppGraph, onBack: () -> Unit, topInset: Dp, modifier: Modifier = Modifier) {
     val vm: PlayerViewModel = viewModel(factory = PlayerViewModel.Factory(graph.playback, graph.repository, graph.settings))
-    PlayerContent(vm, graph, graph.audioOutput.pulses, onBack, topInset, modifier)
+    // The player's accent (playing dot, "set" markers, drag bubble and thumb) follows the setlist's gradient; everywhere
+    // else keeps the global pink. Until the name has loaded it is the global pink too.
+    val setlistName by remember(vm) { vm.ui.map { it.setlistName } }.collectAsStateWithLifecycle("")
+    val accent by animateColorAsState(if (setlistName.isBlank()) Accent else coverAccent(setlistName), tween(200), label = "accent")
+    CompositionLocalProvider(LocalAccent provides accent) {
+        PlayerContent(vm, graph, graph.audioOutput.pulses, onBack, topInset, modifier)
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -579,9 +592,10 @@ private fun Chips(ui: PlayerUi, progress: () -> Float, onEdit: () -> Unit) {
         AssistChip(onClick = onEdit, label = { Text("Click ${ui.patternLabel}") }, colors = chipColors, border = null, modifier = Modifier.semantics { contentDescription = patLabel })
         if (ui.overridden) {
             val badge = stringResource(R.string.overridden_here)
+            val accent = LocalAccent.current
             Surface(
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                color = accentContainer(accent),
+                contentColor = onAccentContainer(accent),
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.semantics { contentDescription = badge },
             ) { Text("set", Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge) }
@@ -591,7 +605,7 @@ private fun Chips(ui: PlayerUi, progress: () -> Float, onEdit: () -> Unit) {
 
 @Composable
 private fun UnsavedBar(enabled: Boolean, onSaveSetlist: () -> Unit, onSaveLibrary: () -> Unit, onRevert: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Unsaved change", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
         // Two rows: three buttons in one row clipped "Save to setlist" on a 411 dp phone at larger font
         // scales. Labels may wrap to two lines rather than being cut off; every target stays >= 48 dp tall.

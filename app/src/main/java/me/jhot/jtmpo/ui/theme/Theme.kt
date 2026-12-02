@@ -5,7 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 val Surface0 = Color(0xFF0F0F0F)
@@ -14,6 +16,13 @@ val SurfaceCard = Color(0xFF1C1C1C)
 val SurfaceRaised = Color(0xFF272727)
 val Accent = Color(0xFFFF4FA3)
 val TextSecondary = Color(0xFFAAAAAA)
+
+/** The accent colour for the current screen: the global pink, except in the player, where it follows the setlist's gradient. */
+val LocalAccent = compositionLocalOf { Accent }
+
+/** The muted fill and light text of a badge in the accent colour (the player's "set" pill). */
+fun accentContainer(accent: Color): Color = lerp(accent, Color.Black, 0.65f)
+fun onAccentContainer(accent: Color): Color = lerp(accent, Color.White, 0.6f)
 
 private val JtmpoColors = darkColorScheme(
     primary = Color.White,

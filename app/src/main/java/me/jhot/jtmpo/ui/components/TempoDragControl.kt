@@ -40,7 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import me.jhot.jtmpo.domain.TempoLimits
-import me.jhot.jtmpo.ui.theme.Accent
+import me.jhot.jtmpo.ui.theme.LocalAccent
 import me.jhot.jtmpo.ui.theme.SurfaceRaised
 
 private val ThumbSize = 28.dp
@@ -73,6 +73,7 @@ fun TempoDragControl(
     onArtwork: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
+    val accent = LocalAccent.current
     val currentTempo by rememberUpdatedState(tempo)
     val currentOnTempo by rememberUpdatedState(onTempo)
     var dragging by remember { mutableStateOf(false) }
@@ -110,7 +111,7 @@ fun TempoDragControl(
                                 .offset(x = bubbleX, y = (bubbleSpace - (BubbleHeight - 6.dp)) / 2 - 3.dp * (bubbleSpace / BubbleHeight))
                                 .width(bubbleWidth)
                                 .requiredHeight(BubbleHeight - 6.dp)
-                                .background(Accent, RoundedCornerShape(12.dp)),
+                                .background(accent, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text("$tempo", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSecondary)
@@ -166,7 +167,7 @@ fun TempoDragControl(
                             .controlShadow(onArtwork, CircleShape)
                             .background(
                                 when {
-                                    dragging -> Accent
+                                    dragging -> accent
                                     onArtwork -> Color.White
                                     else -> MaterialTheme.colorScheme.primary
                                 },
