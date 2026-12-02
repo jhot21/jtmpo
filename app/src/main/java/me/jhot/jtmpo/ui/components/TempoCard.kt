@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -94,7 +95,7 @@ private fun TempoCardContent(
     // White on the gradient needs a shadow to survive the bright hues; the card has its own surface colour.
     val textShadow = if (onArtwork) {
         Shadow(
-            color = Color.Black.copy(alpha = 0.28f),
+            color = Color.Black.copy(alpha = 0.35f),
             offset = Offset(0f, 2f * density),
             blurRadius = 12f * density,
         )
@@ -121,6 +122,8 @@ private fun TempoCardContent(
                 color = if (onArtwork) Color.White else MaterialTheme.colorScheme.onSurface,
                 style = textShadow?.let { shadow -> TextStyle(shadow = shadow) } ?: LocalTextStyle.current,
                 modifier = Modifier.graphicsLayer {
+                    // No offscreen layer: it would clip the text shadow at the text's bounds.
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
                     val p = pulse.value
                     scaleX = 1f + 0.08f * p
                     scaleY = 1f + 0.08f * p

@@ -3,6 +3,7 @@ package me.jhot.jtmpo.ui.nav
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
@@ -152,7 +153,10 @@ fun AppNav(graph: AppGraph) {
         NavHost(
             navController = nav,
             startDestination = Routes.SETLISTS,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            // The player draws its artwork behind the status bar, so it takes the top inset itself (see PlayerScreen).
+            modifier = Modifier.fillMaxSize().padding(
+                if (route == Routes.PLAYER) PaddingValues(bottom = padding.calculateBottomPadding()) else padding,
+            ),
         ) {
             composable(Routes.SETLISTS) { SetlistsScreen(graph, onOpen = { nav.navigate(Routes.setlist(it)) }) }
             composable(Routes.LIBRARY) { LibraryScreen(graph) }
@@ -179,7 +183,7 @@ fun AppNav(graph: AppGraph) {
                     },
                 )
             }
-            composable(Routes.PLAYER) { PlayerScreen(graph, onBack = { nav.popBackStack() }) }
+            composable(Routes.PLAYER) { PlayerScreen(graph, onBack = { nav.popBackStack() }, topInset = padding.calculateTopPadding()) }
         }
         // A file opened from another app goes where Settings -> Import would take it. Keyed on the array, so
         // the same file opened twice is two arrivals. After the NavHost, which must have set the graph.

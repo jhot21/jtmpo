@@ -186,7 +186,6 @@ private fun StepButton(label: String, description: String, onArtwork: Boolean, o
         onClick = onClick,
         modifier = Modifier
             .size(52.dp)
-            .controlShadow(onArtwork, CircleShape)
             .semantics { contentDescription = description },
         colors = if (onArtwork) {
             IconButtonDefaults.filledTonalIconButtonColors(

@@ -1,6 +1,7 @@
 package me.jhot.jtmpo.ui.player
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -80,10 +81,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +103,8 @@ import me.jhot.jtmpo.R
 import me.jhot.jtmpo.domain.EffectiveSong
 import me.jhot.jtmpo.ui.components.JtmpoSnackbarHost
 import me.jhot.jtmpo.ui.components.TempoCard
+import me.jhot.jtmpo.ui.components.TempoCardStyle
+import me.jhot.jtmpo.ui.components.coverColors
 import me.jhot.jtmpo.ui.edit.EditSongSheet
 import me.jhot.jtmpo.ui.edit.EditSongViewModel
 import me.jhot.jtmpo.ui.setlists.AddSongsSheet
@@ -106,9 +112,9 @@ import me.jhot.jtmpo.ui.theme.SurfaceCard
 import me.jhot.jtmpo.ui.theme.TextSecondary
 
 @Composable
-fun PlayerScreen(graph: AppGraph, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PlayerScreen(graph: AppGraph, onBack: () -> Unit, topInset: Dp, modifier: Modifier = Modifier) {
     val vm: PlayerViewModel = viewModel(factory = PlayerViewModel.Factory(graph.playback, graph.repository, graph.settings))
-    PlayerContent(vm, graph, graph.audioOutput.pulses, onBack, modifier)
+    PlayerContent(vm, graph, graph.audioOutput.pulses, onBack, topInset, modifier)
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -118,6 +124,7 @@ private fun PlayerContent(
     graph: AppGraph,
     pulses: SharedFlow<Unit>,
     onBack: () -> Unit,
+    topInset: Dp,
     modifier: Modifier,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -126,6 +133,13 @@ private fun PlayerContent(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    // The setlist's gradient, as on its cover. Until the name has loaded the artwork is a neutral surface that fades to
+    // the gradient, so it does not flash another colour first.
+    val artworkColors = if (ui.setlistName.isBlank()) SurfaceCard to SurfaceCard else coverColors(ui.setlistName)
+    val artworkFrom by animateColorAsState(artworkColors.first, tween(200), label = "artworkFrom")
+    val artworkTo by animateColorAsState(artworkColors.second, tween(200), label = "artworkTo")
+    val background = MaterialTheme.colorScheme.background
+    val scrollState = rememberScrollState()
     // The queue is a non-modal sheet with three stops: collapsed (the "Up next" bar), half (five rows) and full. It
     // follows the finger, and the player stays usable at half.
     val sheet = remember { AnchoredDraggableState(QueueStop.Collapsed) }
@@ -184,8 +198,9 @@ private fun PlayerContent(
         onDispose { graph.playerOpen.value = false }
     }
 
-    // The app's Scaffold already pads this screen by the status and navigation bars, so the sheet needs no insets of
-    // its own; clipping keeps the collapsed sheet from drawing into the navigation bar.
+    // The app's Scaffold pads this screen by the navigation bar but not the status bar: the artwork draws behind it, and
+    // the header takes [topInset] itself. The sheet needs no insets of its own; clipping keeps the collapsed sheet from
+    // drawing into the navigation bar.
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds()) {
         val containerPx = constraints.maxHeight.toFloat()
         // Fixed height: the full size, or less when the setlist is short.
@@ -193,9 +208,11 @@ private fun PlayerContent(
         // as tall as the setlist's half stop and at most the screen. Same half stop in both.
         val notesPeek = queuePeekHeight(QueueHandleHeight, headerDp, rowDp, QUEUE_VISIBLE_ROWS)
         val notesBodyDp = with(density) { notesBodyPx.toDp() }
+        // The sheet stops below the status bar even though this box reaches the top of the window.
+        val sheetMaxHeight = maxHeight - topInset
         val sheetHeight = if (mode == SheetContentMode.Notes) {
-            minOf(maxHeight, maxOf(notesPeek, QueueHandleHeight + headerDp + notesBodyDp))
-        } else minOf(maxHeight, QueueHandleHeight + headerDp + rowDp * entries.size)
+            minOf(sheetMaxHeight, maxOf(notesPeek, QueueHandleHeight + headerDp + notesBodyDp))
+        } else minOf(sheetMaxHeight, QueueHandleHeight + headerDp + rowDp * entries.size)
         val collapsedPx = with(density) { (QueueHandleHeight + QueueCollapsedLabelHeight).toPx() }
         val halfPx = with(density) { minOf(if (mode == SheetContentMode.Notes) notesPeek else peek, sheetHeight).toPx() }
         val fullPx = with(density) { sheetHeight.toPx() }
@@ -256,22 +273,53 @@ private fun PlayerContent(
                 layout(c.maxWidth, c.maxHeight) { placeable.place(0, 0) }
             },
         ) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val viewportHeight = maxHeight
-                    Column(
-                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewportHeight),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Header(ui, onBack, progress = ::openProgress)
-                        if (!ui.hasSong) {
+                    if (!ui.hasSong) {
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(scrollState).heightIn(min = viewportHeight),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Header(ui, onBack, topInset, progress = ::openProgress)
                             Text(
                                 "Nothing loaded. Open a setlist and tap a song.",
                                 color = TextSecondary,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 48.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp).padding(top = 48.dp),
                             )
-                        } else {
+                        }
+                    } else {
+                        // The header and tempo area share the artwork behind them. It is at most the natural size of the
+                        // tempo area and takes whatever the other pieces leave when that is less, so it only ever shrinks
+                        // as the sheet opens (never grows). The floor keeps it from collapsing when everything else
+                        // overflows and the player scrolls.
+                        ArtworkColumn(
+                            artworkFloor = PlayerHeaderHeight + topInset + TempoCardMinHeight,
+                            // Children after the artwork: song info, pills, then the Unsaved bar (never dropped). On a
+                            // small screen the pills go first, then the title block.
+                            dropOrder = listOf(2, 1),
+                            modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).heightIn(min = viewportHeight),
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().playerArtwork(
+                                    colors = { artworkFrom to artworkTo },
+                                    background = background,
+                                    topInset = topInset,
+                                    progress = ::openProgress,
+                                ),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Header(ui, onBack, topInset, progress = ::openProgress)
+                                TempoCard(
+                                    modifier = Modifier.weight(1f, fill = false).heightIn(min = TempoCardMinHeight).padding(horizontal = 28.dp),
+                                    tempo = ui.tempo,
+                                    unitLabel = ui.tempoUnit,
+                                    pulses = pulses,
+                                    style = TempoCardStyle.OnArtwork,
+                                    onTempo = { tempo -> if (editUi?.loaded == true) editVm.setTempo(tempo) },
+                                )
+                            }
                             SongInfo(
                                 ui,
                                 progress = ::openProgress,
@@ -283,16 +331,6 @@ private fun PlayerContent(
                                         sheet.animateTo(QueueStop.Half)
                                     }
                                 },
-                            )
-                            // The card is at most its natural size and takes whatever the other pieces leave when that
-                            // is less, so it only ever shrinks as the sheet opens (never grows). The floor keeps it from
-                            // collapsing when everything else overflows and the player scrolls.
-                            TempoCard(
-                                modifier = Modifier.weight(1f, fill = false).heightIn(min = TempoCardMinHeight),
-                                tempo = ui.tempo,
-                                unitLabel = ui.tempoUnit,
-                                pulses = pulses,
-                                onTempo = { tempo -> if (editUi?.loaded == true) editVm.setTempo(tempo) },
                             )
                             Chips(
                                 ui,
@@ -412,19 +450,37 @@ private fun Modifier.heightLerp(from: Dp, to: Dp, progress: () -> Float): Modifi
 }
 
 @Composable
-private fun Header(ui: PlayerUi, onBack: () -> Unit, progress: () -> Float) {
-    Row(Modifier.fillMaxWidth().heightLerp(64.dp, 48.dp, progress), verticalAlignment = Alignment.CenterVertically) {
+private fun Header(ui: PlayerUi, onBack: () -> Unit, topInset: Dp, progress: () -> Float) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = topInset).heightLerp(PlayerHeaderHeight, PlayerHeaderCompactHeight, progress),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         val closeLabel = stringResource(R.string.close_player)
         IconButton(onBack, Modifier.semantics { contentDescription = closeLabel }) { Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(32.dp)) }
-        Text(
-            ui.positionText,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge,
-            color = TextSecondary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // Gray on the plain background, white with a soft shadow once it is over the artwork: two copies cross-fade on the
+        // sheet's progress, in a graphics layer, so a drag never recomposes.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Text(
+                ui.positionText,
+                Modifier.graphicsLayer { alpha = 1f - progress() }.clearAndSetSemantics { },
+                style = MaterialTheme.typography.labelLarge,
+                color = TextSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                ui.positionText,
+                Modifier.graphicsLayer { alpha = progress() },
+                style = MaterialTheme.typography.labelLarge.copy(
+                    shadow = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 2f), blurRadius = 8f),
+                ),
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         // Balances the close button so the position stays centred.
         Spacer(Modifier.size(48.dp))
     }
@@ -433,7 +489,7 @@ private fun Header(ui: PlayerUi, onBack: () -> Unit, progress: () -> Float) {
 @Composable
 private fun SongInfo(ui: PlayerUi, progress: () -> Float, onNotesTap: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().verticalPaddingLerp(16.dp, 4.dp, progress),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).verticalPaddingLerp(16.dp, 4.dp, progress),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -498,7 +554,7 @@ private const val SongInfoSlideMillis = 350
 @Composable
 private fun Chips(ui: PlayerUi, progress: () -> Float, onEdit: () -> Unit) {
     Row(
-        Modifier.verticalPaddingLerp(14.dp, 2.dp, progress),
+        Modifier.padding(horizontal = 16.dp).verticalPaddingLerp(14.dp, 2.dp, progress),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -520,7 +576,7 @@ private fun Chips(ui: PlayerUi, progress: () -> Float, onEdit: () -> Unit) {
 
 @Composable
 private fun UnsavedBar(enabled: Boolean, onSaveSetlist: () -> Unit, onSaveLibrary: () -> Unit, onRevert: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text("Unsaved change", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
         // Two rows: three buttons in one row clipped "Save to setlist" on a 411 dp phone at larger font
         // scales. Labels may wrap to two lines rather than being cut off; every target stays >= 48 dp tall.
@@ -543,7 +599,7 @@ private fun UnsavedBar(enabled: Boolean, onSaveSetlist: () -> Unit, onSaveLibrar
 @Composable
 private fun Transport(ui: PlayerUi, vm: PlayerViewModel, progress: () -> Float) {
     Row(
-        Modifier.fillMaxWidth().widthIn(max = 480.dp).verticalPaddingLerp(16.dp, 8.dp, progress),
+        Modifier.fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 16.dp).verticalPaddingLerp(16.dp, 8.dp, progress),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
