@@ -17,6 +17,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.verticalScroll
@@ -103,13 +104,18 @@ fun EditSongContent(ui: EditUi, vm: EditSongViewModel, bottomInset: Dp, onCancel
         } else {
             OutlinedTextField(
                 ui.title, vm::setTitle, label = { Text("Title") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 isError = ui.title.isBlank() || ui.duplicate,
                 supportingText = if (ui.duplicate) {
                     { Text("A song with this title and artist already exists.") }
                 } else null,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(ui.artist, vm::setArtist, label = { Text("Artist") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                ui.artist, vm::setArtist, label = { Text("Artist") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         Label("TEMPO")

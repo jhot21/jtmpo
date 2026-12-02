@@ -26,7 +26,11 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -232,7 +236,14 @@ internal fun NameDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+            val focus = remember { FocusRequester() }
+            // The dialog exists to type a name, so the keyboard comes up with it.
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            OutlinedTextField(
+                name, { name = it }, label = { Text("Name") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                modifier = Modifier.focusRequester(focus),
+            )
         },
         confirmButton = {
             TextButton({ onConfirm(name) }, enabled = name.isNotBlank()) { Text(confirmLabel) }
