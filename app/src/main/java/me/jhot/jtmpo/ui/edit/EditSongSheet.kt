@@ -137,7 +137,9 @@ fun EditSongContent(ui: EditUi, vm: EditSongViewModel, bottomInset: Dp, onCancel
         }
 
         OutlinedTextField(
-            ui.notes, vm::setNotes, label = { Text("Notes") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+            ui.notes, vm::setNotes, label = { Text("Notes") }, minLines = 2,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
         )
 
         val overrideText = ui.activeOverrideText
