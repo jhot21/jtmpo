@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +28,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -42,15 +46,32 @@ import me.jhot.jtmpo.ui.theme.SurfaceRaised
 private val ThumbSize = 28.dp
 private val BubbleHeight = 44.dp
 
+/** Shadow behind the on-artwork controls: just enough to separate them from a bright gradient. */
+private val OnArtworkShadow = Color.Black.copy(alpha = 0.25f)
+private val ControlShadowElevation = 2.dp
+
+private fun Modifier.controlShadow(onArtwork: Boolean, shape: Shape): Modifier =
+    if (!onArtwork) this
+    else shadow(ControlShadowElevation, shape, ambientColor = OnArtworkShadow, spotColor = OnArtworkShadow)
+
 /** The space the drag control normally reserves above its track for the value bubble. */
 val TempoBubbleSpace = BubbleHeight
 
 /**
  * - / + buttons around a drag track. The value bubble floats above the thumb so a finger on the
  * thumb never hides it. Out-of-range results are clamped here; [onTempo] only sees valid values.
+ *
+ * [onArtwork] switches the controls to translucent white with a faint shadow, for drawing them
+ * straight onto the player's gradient; the default keeps Practice's raised surfaces.
  */
 @Composable
-fun TempoDragControl(tempo: Int, onTempo: (Int) -> Unit, modifier: Modifier = Modifier, bubbleSpace: Dp = TempoBubbleSpace) {
+fun TempoDragControl(
+    tempo: Int,
+    onTempo: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    bubbleSpace: Dp = TempoBubbleSpace,
+    onArtwork: Boolean = false,
+) {
     val haptic = LocalHapticFeedback.current
     val currentTempo by rememberUpdatedState(tempo)
     val currentOnTempo by rememberUpdatedState(onTempo)
@@ -65,7 +86,7 @@ fun TempoDragControl(tempo: Int, onTempo: (Int) -> Unit, modifier: Modifier = Mo
     }
 
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StepButton("−", "Decrease tempo") { step(-1) }
+        StepButton("−", "Decrease tempo", onArtwork) { step(-1) }
         BoxWithConstraints(Modifier.weight(1f)) {
             val trackWidth = maxWidth
             val density = LocalDensity.current
@@ -132,26 +153,49 @@ fun TempoDragControl(tempo: Int, onTempo: (Int) -> Unit, modifier: Modifier = Mo
                 ) {
                     Box(
                         Modifier.fillMaxWidth().height(6.dp).padding(horizontal = 4.dp)
-                            .background(SurfaceRaised, RoundedCornerShape(3.dp)),
+                            .controlShadow(onArtwork, RoundedCornerShape(3.dp))
+                            .background(
+                                if (onArtwork) Color.White.copy(alpha = 0.3f) else SurfaceRaised,
+                                RoundedCornerShape(3.dp),
+                            ),
                     )
                     Box(
                         Modifier
                             .offset(x = thumbX)
                             .size(ThumbSize)
-                            .background(if (dragging) Accent else MaterialTheme.colorScheme.primary, CircleShape),
+                            .controlShadow(onArtwork, CircleShape)
+                            .background(
+                                when {
+                                    dragging -> Accent
+                                    onArtwork -> Color.White
+                                    else -> MaterialTheme.colorScheme.primary
+                                },
+                                CircleShape,
+                            ),
                     )
                 }
             }
         }
-        StepButton("+", "Increase tempo") { step(1) }
+        StepButton("+", "Increase tempo", onArtwork) { step(1) }
     }
 }
 
 @Composable
-private fun StepButton(label: String, description: String, onClick: () -> Unit) {
+private fun StepButton(label: String, description: String, onArtwork: Boolean, onClick: () -> Unit) {
     FilledTonalIconButton(
         onClick = onClick,
-        modifier = Modifier.size(52.dp).semantics { contentDescription = description },
+        modifier = Modifier
+            .size(52.dp)
+            .controlShadow(onArtwork, CircleShape)
+            .semantics { contentDescription = description },
+        colors = if (onArtwork) {
+            IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = Color.White.copy(alpha = 0.22f),
+                contentColor = Color.White,
+            )
+        } else {
+            IconButtonDefaults.filledTonalIconButtonColors()
+        },
     ) {
         Text(label, style = MaterialTheme.typography.headlineSmall)
     }
