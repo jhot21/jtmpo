@@ -171,7 +171,7 @@ fun AppNav(graph: AppGraph) {
                 // The delete runs in the Setlists screen's view model (the start destination, always below),
                 // so it outlives this screen and that screen can offer Undo.
                 val setlistsOwner = remember(entry) { runCatching { nav.getBackStackEntry(Routes.SETLISTS) }.getOrDefault(entry) }
-                val setlistsVm: SetlistsViewModel = viewModel(setlistsOwner, factory = SetlistsViewModel.Factory(graph.repository))
+                val setlistsVm: SetlistsViewModel = viewModel(setlistsOwner, factory = SetlistsViewModel.Factory(graph.repository, graph.settings))
                 SetlistDetailScreen(
                     graph,
                     id,

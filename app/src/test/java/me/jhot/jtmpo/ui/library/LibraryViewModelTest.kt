@@ -18,6 +18,7 @@ import me.jhot.jtmpo.domain.Rhythm
 import me.jhot.jtmpo.domain.TimeSignature
 import me.jhot.jtmpo.testutil.TestViewModels
 import org.junit.After
+import me.jhot.jtmpo.testutil.testSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -65,11 +66,22 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun sortChoiceSurvivesANewViewModel() = runBlocking {
+        // One store shared by both view models: a second view model must read the choice from it, not from memory.
+        val settings = testSettings()
+        val first = vms.track(LibraryViewModel(repo, settings))
+        first.setSort(LibrarySort.TEMPO)
+        await(first) { it.sort == LibrarySort.TEMPO }
+        val second = vms.track(LibraryViewModel(repo, settings))
+        await(second) { it.sort == LibrarySort.TEMPO }
+    }
+
+    @Test
     fun searchMatchesTitleAndArtistCaseInsensitive() = runBlocking {
         song("Landslide", "Fleetwood Mac", 74)
         song("Valerie", "Amy Winehouse", 96)
         song("Song Three", null, 74)
-        val vm = vms.track(LibraryViewModel(repo))
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
         await(vm) { it.totalCount == 3 }
         vm.setQuery("LAND")
         await(vm) { it.query == "LAND" }
@@ -88,7 +100,7 @@ class LibraryViewModelTest {
         song("B", null, 120)
         song("A", null, 60)
         song("C", null, 90)
-        val vm = vms.track(LibraryViewModel(repo))
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
         await(vm) { it.totalCount == 3 }
         assertEquals(listOf("A", "B", "C"), titles(vm))
         vm.setSort(LibrarySort.TEMPO)
@@ -101,7 +113,7 @@ class LibraryViewModelTest {
         song("First", null, 100)
         song("Second", null, 100)
         song("Third", null, 100)
-        val vm = vms.track(LibraryViewModel(repo))
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
         await(vm) { it.totalCount == 3 }
         vm.setSort(LibrarySort.RECENT)
         await(vm) { it.sort == LibrarySort.RECENT }
@@ -112,7 +124,7 @@ class LibraryViewModelTest {
     fun sameTitleDifferentArtistBothListed() = runBlocking {
         song("Landslide", "Smashing Pumpkins", 78)
         song("Landslide", "Fleetwood Mac", 74)
-        val vm = vms.track(LibraryViewModel(repo))
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
         await(vm) { it.totalCount == 2 }
         assertEquals(listOf("Fleetwood Mac", "Smashing Pumpkins"), vm.ui.value.songs.map { it.artist })
     }
@@ -124,7 +136,7 @@ class LibraryViewModelTest {
         val two = repo.createSetlist("Fall Fest")
         repo.addSongs(one, listOf(s))
         repo.addSongs(two, listOf(s))
-        val vm = vms.track(LibraryViewModel(repo))
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
         await(vm) { it.totalCount == 1 }
         vm.requestDelete(s)
         await(vm) { it.pendingDelete != null }
@@ -150,7 +162,7 @@ class LibraryViewModelTest {
         val before = repo.entries(list).first()
         repo.saveToSetlist(before[2].entryId, r(70), "mine")
         val expected = repo.entries(list).first()
-        val vm = vms.track(LibraryViewModel(repo))
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
         await(vm) { it.totalCount == 2 }
         vm.requestDelete(a)
         await(vm) { it.pendingDelete != null }
@@ -168,7 +180,7 @@ class LibraryViewModelTest {
     @Test
     fun cancelDeleteClearsWarning() = runBlocking {
         val s = song("A", null, 100)
-        val vm = vms.track(LibraryViewModel(repo))
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
         await(vm) { it.totalCount == 1 }
         vm.requestDelete(s)
         await(vm) { it.pendingDelete != null }
@@ -182,7 +194,7 @@ class LibraryViewModelTest {
     fun addToSetlistCompletesOnceTheEntryIsStored() = runBlocking {
         val id = song("Song One", null, 100)
         val list = repo.createSetlist("Setlist A")
-        val vm = vms.track(LibraryViewModel(repo))
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
         vm.addToSetlist(list, id).join()
         assertEquals(listOf(id), repo.entries(list).first().map { it.songId })
     }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.jhot.jtmpo.data.RemovedSetlist
 import me.jhot.jtmpo.data.Repository
+import me.jhot.jtmpo.data.SettingsStore
 import me.jhot.jtmpo.share.SetlistFileCodec
 import me.jhot.jtmpo.share.exportSetlist
 import me.jhot.jtmpo.data.SetlistSummary
@@ -22,15 +23,14 @@ data class SetlistUndoOffer(val id: Long, val name: String)
 
 data class SetlistsUi(val setlists: List<SetlistSummary> = emptyList(), val sort: SetlistSort = SetlistSort.RECENT)
 
-class SetlistsViewModel(private val repository: Repository) : ViewModel() {
-    private val sort = MutableStateFlow(SetlistSort.RECENT)
-
-    val ui: StateFlow<SetlistsUi> = combine(repository.setlists(), sort) { all, s ->
+class SetlistsViewModel(private val repository: Repository, private val settings: SettingsStore) : ViewModel() {
+    // Combined with the stored sort so the list first shows in the saved order, not the default.
+    val ui: StateFlow<SetlistsUi> = combine(repository.setlists(), settings.setlistSort) { all, s ->
         SetlistsUi(arrange(all, s), s)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SetlistsUi())
 
     fun setSort(value: SetlistSort) {
-        sort.value = value
+        viewModelScope.launch { settings.setSetlistSort(value) }
     }
 
     fun create(name: String, onCreated: (Long) -> Unit) {
@@ -81,9 +81,9 @@ class SetlistsViewModel(private val repository: Repository) : ViewModel() {
         _undo.value = null
     }
 
-    class Factory(private val repository: Repository) : ViewModelProvider.Factory {
+    class Factory(private val repository: Repository, private val settings: SettingsStore) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = SetlistsViewModel(repository) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = SetlistsViewModel(repository, settings) as T
     }
 }
 

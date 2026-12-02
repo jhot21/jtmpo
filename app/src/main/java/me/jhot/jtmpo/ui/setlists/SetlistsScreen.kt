@@ -68,7 +68,7 @@ private val sortLabels = listOf(SetlistSort.RECENT to "Recent", SetlistSort.AZ t
 
 @Composable
 fun SetlistsScreen(graph: AppGraph, onOpen: (Long) -> Unit, modifier: Modifier = Modifier) {
-    val vm: SetlistsViewModel = viewModel(factory = SetlistsViewModel.Factory(graph.repository))
+    val vm: SetlistsViewModel = viewModel(factory = SetlistsViewModel.Factory(graph.repository, graph.settings))
     val ui by vm.ui.collectAsStateWithLifecycle()
     val undo by vm.undo.collectAsStateWithLifecycle()
     val playback by graph.playback.state.collectAsStateWithLifecycle()

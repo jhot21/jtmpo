@@ -25,6 +25,7 @@ import me.jhot.jtmpo.playback.PlaybackBinding
 import me.jhot.jtmpo.playback.PlaybackController
 import me.jhot.jtmpo.testutil.TestViewModels
 import org.junit.After
+import me.jhot.jtmpo.testutil.testSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -75,11 +76,22 @@ class SetlistsViewModelTest {
     }
 
     @Test
+    fun sortChoiceSurvivesANewViewModel() = runBlocking {
+        // One store shared by both view models: a second view model must read the choice from it, not from memory.
+        val settings = testSettings()
+        val first = vms.track(SetlistsViewModel(repo, settings))
+        first.setSort(SetlistSort.AZ)
+        withTimeout(5_000) { first.ui.first { it.sort == SetlistSort.AZ } }
+        val second = vms.track(SetlistsViewModel(repo, settings))
+        assertEquals(SetlistSort.AZ, withTimeout(5_000) { second.ui.first { it.sort == SetlistSort.AZ } }.sort)
+    }
+
+    @Test
     fun deletingTheLoadedSetlistStopsTheClickAndUndoDoesNotRestartIt() = runBlocking {
         val songs = listOf(repo.createSong("Song One", null, r(100), null), repo.createSong("Song Two", null, r(120), null))
         val id = repo.createSetlist("Setlist A")
         repo.addSongs(id, songs)
-        val vm = vms.track(SetlistsViewModel(repo))
+        val vm = vms.track(SetlistsViewModel(repo, testSettings()))
         playback.load(id, repo.entries(id).first(), 0)
         playback.play()
 
@@ -103,7 +115,7 @@ class SetlistsViewModelTest {
     @Test
     fun dismissedUndoLeavesTheSetlistDeleted() = runBlocking {
         val id = repo.createSetlist("Setlist A")
-        val vm = vms.track(SetlistsViewModel(repo))
+        val vm = vms.track(SetlistsViewModel(repo, testSettings()))
         vm.delete(id)
         withTimeout(5_000) { vm.undo.first { it != null } }
         vm.dismissUndo()
@@ -115,7 +127,7 @@ class SetlistsViewModelTest {
     @Test
     fun shareJsonIsNullForEmptySetlist() = runBlocking {
         val id = repo.createSetlist("Setlist A")
-        val vm = vms.track(SetlistsViewModel(repo))
+        val vm = vms.track(SetlistsViewModel(repo, testSettings()))
         assertNull(vm.shareJson(id))
         assertNull(vm.shareJson(id + 99))
     }
@@ -125,7 +137,7 @@ class SetlistsViewModelTest {
         val songs = listOf(repo.createSong("Song One", null, r(100), null), repo.createSong("Song Two", null, r(120), null))
         val id = repo.createSetlist("Setlist A")
         repo.addSongs(id, songs)
-        val vm = vms.track(SetlistsViewModel(repo))
+        val vm = vms.track(SetlistsViewModel(repo, testSettings()))
         val (name, json) = vm.shareJson(id)!!
         assertEquals("Setlist A", name)
         val decoded = me.jhot.jtmpo.share.SetlistFileCodec.decode(json).getOrThrow()

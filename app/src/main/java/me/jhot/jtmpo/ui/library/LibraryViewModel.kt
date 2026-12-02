@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import me.jhot.jtmpo.data.RemovedSong
 import me.jhot.jtmpo.data.Repository
 import me.jhot.jtmpo.data.SetlistSummary
+import me.jhot.jtmpo.data.SettingsStore
 import me.jhot.jtmpo.data.Song
 
 enum class LibrarySort { AZ, TEMPO, RECENT }
@@ -32,11 +33,10 @@ data class LibraryUi(
     val undoTitle: String? = null,
 )
 
-/** Takes only the repository so it can be built without Android context. */
-class LibraryViewModel(private val repository: Repository) : ViewModel() {
+/** Takes the repository and settings store, not a Context, so it can be built in a plain test. */
+class LibraryViewModel(private val repository: Repository, private val settings: SettingsStore) : ViewModel() {
     private data class Controls(
         val query: String = "",
-        val sort: LibrarySort = LibrarySort.AZ,
         val pendingDelete: PendingDelete? = null,
         val undoTitle: String? = null,
     )
@@ -44,12 +44,12 @@ class LibraryViewModel(private val repository: Repository) : ViewModel() {
     private val controls = MutableStateFlow(Controls())
     private var removed: RemovedSong? = null
 
-    val ui: StateFlow<LibraryUi> = combine(repository.songs(), controls) { all, c ->
+    val ui: StateFlow<LibraryUi> = combine(repository.songs(), controls, settings.librarySort) { all, c, sort ->
         LibraryUi(
-            songs = arrange(all, c.query, c.sort),
+            songs = arrange(all, c.query, sort),
             totalCount = all.size,
             query = c.query,
-            sort = c.sort,
+            sort = sort,
             pendingDelete = c.pendingDelete,
             undoTitle = c.undoTitle,
         )
@@ -61,7 +61,9 @@ class LibraryViewModel(private val repository: Repository) : ViewModel() {
 
     fun setQuery(query: String) = controls.update { it.copy(query = query) }
 
-    fun setSort(sort: LibrarySort) = controls.update { it.copy(sort = sort) }
+    fun setSort(sort: LibrarySort) {
+        viewModelScope.launch { settings.setLibrarySort(sort) }
+    }
 
     fun requestDelete(songId: Long) {
         viewModelScope.launch {
@@ -99,9 +101,9 @@ class LibraryViewModel(private val repository: Repository) : ViewModel() {
     fun addToSetlist(setlistId: Long, songId: Long): Job =
         viewModelScope.launch { repository.addSongs(setlistId, listOf(songId)) }
 
-    class Factory(private val repository: Repository) : ViewModelProvider.Factory {
+    class Factory(private val repository: Repository, private val settings: SettingsStore) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T = LibraryViewModel(repository) as T
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = LibraryViewModel(repository, settings) as T
     }
 }
 

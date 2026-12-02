@@ -85,7 +85,7 @@ private val sortLabels = listOf(
 
 @Composable
 fun LibraryScreen(graph: AppGraph, modifier: Modifier = Modifier) {
-    val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory(graph.repository))
+    val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory(graph.repository, graph.settings))
     val ui by vm.ui.collectAsStateWithLifecycle()
     val setlists by vm.setlists.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }

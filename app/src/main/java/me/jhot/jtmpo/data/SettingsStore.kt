@@ -14,6 +14,8 @@ import me.jhot.jtmpo.domain.ClickPattern
 import me.jhot.jtmpo.domain.TimeSignature
 import me.jhot.jtmpo.practice.PracticeSettings
 import me.jhot.jtmpo.practice.RampDirection
+import me.jhot.jtmpo.ui.library.LibrarySort
+import me.jhot.jtmpo.ui.setlists.SetlistSort
 
 private val Context.settingsDataStore by preferencesDataStore("settings")
 
@@ -47,6 +49,24 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun setFlipPlayerOnly(value: Boolean) {
         store.edit { it[FLIP_PLAYER_ONLY] = value }
+    }
+
+    /** The Library's sort order; A–Z until the user picks another. An unknown stored name reads as the default. */
+    val librarySort: Flow<LibrarySort> = store.data.map { prefs ->
+        LibrarySort.entries.firstOrNull { it.name == prefs[LIBRARY_SORT] } ?: LibrarySort.AZ
+    }
+
+    suspend fun setLibrarySort(value: LibrarySort) {
+        store.edit { it[LIBRARY_SORT] = value.name }
+    }
+
+    /** The Setlists sort order; Recent until the user picks another. */
+    val setlistSort: Flow<SetlistSort> = store.data.map { prefs ->
+        SetlistSort.entries.firstOrNull { it.name == prefs[SETLIST_SORT] } ?: SetlistSort.RECENT
+    }
+
+    suspend fun setSetlistSort(value: SetlistSort) {
+        store.edit { it[SETLIST_SORT] = value.name }
     }
 
     /** The practice metronome's settings, sanitized so a corrupt stored value still reads as a usable one. */
@@ -93,6 +113,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val FLIP_SCREEN = booleanPreferencesKey("flip_screen")
         private val FLIP_PLAYER_ONLY = booleanPreferencesKey("flip_player_only")
         private val PULSE_LEAD_MS = intPreferencesKey("pulse_lead_ms")
+        private val LIBRARY_SORT = stringPreferencesKey("library_sort")
+        private val SETLIST_SORT = stringPreferencesKey("setlist_sort")
         private val PRACTICE_START_TEMPO = intPreferencesKey("practice_start_tempo")
         private val PRACTICE_TS_NUM = intPreferencesKey("practice_ts_num")
         private val PRACTICE_TS_DEN = intPreferencesKey("practice_ts_den")
