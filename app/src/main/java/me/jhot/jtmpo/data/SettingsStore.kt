@@ -2,11 +2,13 @@ package me.jhot.jtmpo.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -56,8 +58,18 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         LibrarySort.entries.firstOrNull { it.name == prefs[LIBRARY_SORT] } ?: LibrarySort.AZ
     }
 
-    suspend fun setLibrarySort(value: LibrarySort) {
-        store.edit { it[LIBRARY_SORT] = value.name }
+    /** The Library sorts shown back to front; each keeps its own direction. */
+    val libraryReversed: Flow<Set<LibrarySort>> = store.data.map { prefs ->
+        LibrarySort.entries.filter { it.name in prefs[LIBRARY_SORT_REVERSED].orEmpty() }.toSet()
+    }
+
+    /** Selects [value], or reverses it when it is already selected. */
+    suspend fun selectLibrarySort(value: LibrarySort) {
+        // Read and written in one edit, so quick repeated taps each see the one before.
+        store.edit { prefs ->
+            val current = LibrarySort.entries.firstOrNull { it.name == prefs[LIBRARY_SORT] } ?: LibrarySort.AZ
+            if (value == current) prefs.toggle(LIBRARY_SORT_REVERSED, value.name) else prefs[LIBRARY_SORT] = value.name
+        }
     }
 
     /** The Setlists sort order; Recent until the user picks another. */
@@ -105,6 +117,11 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         }
     }
 
+    private fun MutablePreferences.toggle(key: Preferences.Key<Set<String>>, name: String) {
+        val names = this[key].orEmpty()
+        this[key] = if (name in names) names - name else names + name
+    }
+
     companion object {
         const val DEFAULT_PULSE_LEAD_MS = 40
         const val MAX_PULSE_LEAD_MS = 150
@@ -114,6 +131,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val FLIP_PLAYER_ONLY = booleanPreferencesKey("flip_player_only")
         private val PULSE_LEAD_MS = intPreferencesKey("pulse_lead_ms")
         private val LIBRARY_SORT = stringPreferencesKey("library_sort")
+        private val LIBRARY_SORT_REVERSED = stringSetPreferencesKey("library_sort_reversed")
         private val SETLIST_SORT = stringPreferencesKey("setlist_sort")
         private val PRACTICE_START_TEMPO = intPreferencesKey("practice_start_tempo")
         private val PRACTICE_TS_NUM = intPreferencesKey("practice_ts_num")

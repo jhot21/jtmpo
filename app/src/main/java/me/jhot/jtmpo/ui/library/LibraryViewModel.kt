@@ -28,6 +28,7 @@ data class LibraryUi(
     val totalCount: Int = 0,
     val query: String = "",
     val sort: LibrarySort = LibrarySort.AZ,
+    val reversed: Set<LibrarySort> = emptySet(),
     val pendingDelete: PendingDelete? = null,
     /** Title of the song just deleted; non-null while Undo is on offer. */
     val undoTitle: String? = null,
@@ -44,12 +45,16 @@ class LibraryViewModel(private val repository: Repository, private val settings:
     private val controls = MutableStateFlow(Controls())
     private var removed: RemovedSong? = null
 
-    val ui: StateFlow<LibraryUi> = combine(repository.songs(), controls, settings.librarySort) { all, c, sort ->
+    private val order = combine(settings.librarySort, settings.libraryReversed, ::Pair)
+
+    val ui: StateFlow<LibraryUi> = combine(repository.songs(), controls, order) { all, c, (sort, reversed) ->
+        val songs = arrange(all, c.query, sort)
         LibraryUi(
-            songs = arrange(all, c.query, sort),
+            songs = if (sort in reversed) songs.asReversed() else songs,
             totalCount = all.size,
             query = c.query,
             sort = sort,
+            reversed = reversed,
             pendingDelete = c.pendingDelete,
             undoTitle = c.undoTitle,
         )
@@ -62,7 +67,7 @@ class LibraryViewModel(private val repository: Repository, private val settings:
     fun setQuery(query: String) = controls.update { it.copy(query = query) }
 
     fun setSort(sort: LibrarySort) {
-        viewModelScope.launch { settings.setLibrarySort(sort) }
+        viewModelScope.launch { settings.selectLibrarySort(sort) }
     }
 
     fun requestDelete(songId: Long) {

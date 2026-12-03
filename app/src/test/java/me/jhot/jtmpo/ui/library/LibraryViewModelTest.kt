@@ -120,6 +120,65 @@ class LibraryViewModelTest {
         assertEquals(listOf("Third", "Second", "First"), titles(vm))
     }
 
+    private suspend fun awaitSort(vm: LibraryViewModel, sort: LibrarySort, reversed: Boolean) {
+        await(vm) { it.sort == sort && (sort in it.reversed) == reversed }
+    }
+
+    @Test
+    fun tappingTheSelectedSortReversesItAndBack() = runBlocking {
+        song("B", null, 120)
+        song("A", null, 60)
+        song("C", null, 90)
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
+        await(vm) { it.totalCount == 3 }
+        vm.setSort(LibrarySort.AZ)
+        awaitSort(vm, LibrarySort.AZ, reversed = true)
+        assertEquals(listOf("C", "B", "A"), titles(vm))
+        vm.setSort(LibrarySort.AZ)
+        awaitSort(vm, LibrarySort.AZ, reversed = false)
+        assertEquals(listOf("A", "B", "C"), titles(vm))
+    }
+
+    @Test
+    fun eachSortRemembersItsDirectionAcrossViewModels() = runBlocking {
+        song("B", null, 120)
+        song("A", null, 60)
+        song("C", null, 90)
+        val settings = testSettings()
+        val vm = vms.track(LibraryViewModel(repo, settings))
+        await(vm) { it.totalCount == 3 }
+        vm.setSort(LibrarySort.TEMPO)
+        vm.setSort(LibrarySort.TEMPO)
+        awaitSort(vm, LibrarySort.TEMPO, reversed = true)
+        assertEquals(listOf("B", "C", "A"), titles(vm))
+        vm.setSort(LibrarySort.AZ)
+        awaitSort(vm, LibrarySort.AZ, reversed = false)
+        assertEquals(listOf("A", "B", "C"), titles(vm))
+        vm.setSort(LibrarySort.TEMPO)
+        awaitSort(vm, LibrarySort.TEMPO, reversed = true)
+        assertEquals(listOf("B", "C", "A"), titles(vm))
+        val second = vms.track(LibraryViewModel(repo, settings))
+        await(second) { it.totalCount == 3 }
+        awaitSort(second, LibrarySort.TEMPO, reversed = true)
+        assertEquals(listOf("B", "C", "A"), titles(second))
+    }
+
+    @Test
+    fun reversedRecentSortStaysReversedWhileSearching() = runBlocking {
+        song("First", null, 100)
+        song("Second", null, 100)
+        song("Third", null, 100)
+        val vm = vms.track(LibraryViewModel(repo, testSettings()))
+        await(vm) { it.totalCount == 3 }
+        vm.setSort(LibrarySort.RECENT)
+        vm.setSort(LibrarySort.RECENT)
+        awaitSort(vm, LibrarySort.RECENT, reversed = true)
+        assertEquals(listOf("First", "Second", "Third"), titles(vm))
+        vm.setQuery("ir")
+        await(vm) { it.query == "ir" }
+        assertEquals(listOf("First", "Third"), titles(vm))
+    }
+
     @Test
     fun sameTitleDifferentArtistBothListed() = runBlocking {
         song("Landslide", "Smashing Pumpkins", 78)

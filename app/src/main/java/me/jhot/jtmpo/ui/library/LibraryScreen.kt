@@ -78,9 +78,9 @@ private fun detailLine(song: Song): String = buildList {
 private data class EditTarget(val songId: Long?)
 
 private val sortLabels = listOf(
-    LibrarySort.AZ to "A–Z",
-    LibrarySort.TEMPO to "Tempo",
-    LibrarySort.RECENT to "Recently added",
+    Triple(LibrarySort.AZ, "A → Z", "A ← Z"),
+    Triple(LibrarySort.TEMPO, "Tempo ↓", "Tempo ↑"),
+    Triple(LibrarySort.RECENT, "Recently added", "Oldest added"),
 )
 
 @Composable
@@ -137,11 +137,11 @@ fun LibraryScreen(graph: AppGraph, modifier: Modifier = Modifier) {
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                sortLabels.forEach { (sort, label) ->
+                sortLabels.forEach { (sort, label, reversedLabel) ->
                     FilterChip(
                         selected = ui.sort == sort,
                         onClick = { vm.setSort(sort) },
-                        label = { Text(label) },
+                        label = { Text(if (sort in ui.reversed) reversedLabel else label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color.White,
                             selectedLabelColor = Color.Black,
