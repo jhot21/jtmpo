@@ -64,7 +64,10 @@ private sealed interface Dialog {
     data class Delete(val setlist: SetlistSummary) : Dialog
 }
 
-private val sortLabels = listOf(SetlistSort.RECENT to "Recent", SetlistSort.AZ to "A–Z")
+private val sortLabels = listOf(
+    Triple(SetlistSort.RECENT, "Recently played", "Oldest played"),
+    Triple(SetlistSort.AZ, "A → Z", "A ← Z"),
+)
 
 @Composable
 fun SetlistsScreen(graph: AppGraph, onOpen: (Long) -> Unit, modifier: Modifier = Modifier) {
@@ -96,11 +99,11 @@ fun SetlistsScreen(graph: AppGraph, onOpen: (Long) -> Unit, modifier: Modifier =
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                sortLabels.forEach { (sort, label) ->
+                sortLabels.forEach { (sort, label, reversedLabel) ->
                     FilterChip(
                         selected = ui.sort == sort,
                         onClick = { vm.setSort(sort) },
-                        label = { Text(label) },
+                        label = { Text(if (sort in ui.reversed) reversedLabel else label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,

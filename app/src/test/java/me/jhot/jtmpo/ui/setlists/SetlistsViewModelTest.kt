@@ -86,6 +86,41 @@ class SetlistsViewModelTest {
         assertEquals(SetlistSort.AZ, withTimeout(5_000) { second.ui.first { it.sort == SetlistSort.AZ } }.sort)
     }
 
+    private suspend fun awaitOrder(vm: SetlistsViewModel, sort: SetlistSort, reversed: Boolean, vararg names: String) {
+        withTimeout(5_000) {
+            vm.ui.first {
+                it.sort == sort && (sort in it.reversed) == reversed && it.setlists.map { s -> s.name } == names.toList()
+            }
+        }
+    }
+
+    @Test
+    fun tappingTheDefaultSortShowsNeverPlayedFirst() = runBlocking {
+        val played = repo.createSetlist("Played")
+        repo.createSetlist("Never")
+        repo.markPlayed(played)
+        val vm = vms.track(SetlistsViewModel(repo, testSettings()))
+        awaitOrder(vm, SetlistSort.RECENT, false, "Played", "Never")
+        vm.setSort(SetlistSort.RECENT)
+        awaitOrder(vm, SetlistSort.RECENT, true, "Never", "Played")
+    }
+
+    @Test
+    fun reversedNameSortSurvivesSwitchingAndANewViewModel() = runBlocking {
+        repo.createSetlist("a")
+        repo.createSetlist("B")
+        val settings = testSettings()
+        val vm = vms.track(SetlistsViewModel(repo, settings))
+        vm.setSort(SetlistSort.AZ)
+        vm.setSort(SetlistSort.AZ)
+        awaitOrder(vm, SetlistSort.AZ, true, "B", "a")
+        vm.setSort(SetlistSort.RECENT)
+        awaitOrder(vm, SetlistSort.RECENT, false, "B", "a")
+        vm.setSort(SetlistSort.AZ)
+        awaitOrder(vm, SetlistSort.AZ, true, "B", "a")
+        awaitOrder(vms.track(SetlistsViewModel(repo, settings)), SetlistSort.AZ, true, "B", "a")
+    }
+
     @Test
     fun deletingTheLoadedSetlistStopsTheClickAndUndoDoesNotRestartIt() = runBlocking {
         val songs = listOf(repo.createSong("Song One", null, r(100), null), repo.createSong("Song Two", null, r(120), null))

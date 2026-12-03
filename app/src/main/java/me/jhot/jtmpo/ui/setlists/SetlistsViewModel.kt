@@ -21,16 +21,21 @@ enum class SetlistSort { RECENT, AZ }
 /** A deleted setlist still on offer to undo; [id] keeps two same-named deletes distinct. */
 data class SetlistUndoOffer(val id: Long, val name: String)
 
-data class SetlistsUi(val setlists: List<SetlistSummary> = emptyList(), val sort: SetlistSort = SetlistSort.RECENT)
+data class SetlistsUi(
+    val setlists: List<SetlistSummary> = emptyList(),
+    val sort: SetlistSort = SetlistSort.RECENT,
+    val reversed: Set<SetlistSort> = emptySet(),
+)
 
 class SetlistsViewModel(private val repository: Repository, private val settings: SettingsStore) : ViewModel() {
     // Combined with the stored sort so the list first shows in the saved order, not the default.
-    val ui: StateFlow<SetlistsUi> = combine(repository.setlists(), settings.setlistSort) { all, s ->
-        SetlistsUi(arrange(all, s), s)
+    val ui: StateFlow<SetlistsUi> = combine(repository.setlists(), settings.setlistSort, settings.setlistReversed) { all, s, reversed ->
+        val sorted = arrange(all, s)
+        SetlistsUi(if (s in reversed) sorted.asReversed() else sorted, s, reversed)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SetlistsUi())
 
     fun setSort(value: SetlistSort) {
-        viewModelScope.launch { settings.setSetlistSort(value) }
+        viewModelScope.launch { settings.selectSetlistSort(value) }
     }
 
     fun create(name: String, onCreated: (Long) -> Unit) {

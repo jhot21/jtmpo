@@ -77,8 +77,17 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         SetlistSort.entries.firstOrNull { it.name == prefs[SETLIST_SORT] } ?: SetlistSort.RECENT
     }
 
-    suspend fun setSetlistSort(value: SetlistSort) {
-        store.edit { it[SETLIST_SORT] = value.name }
+    /** The Setlists sorts shown back to front; each keeps its own direction. */
+    val setlistReversed: Flow<Set<SetlistSort>> = store.data.map { prefs ->
+        SetlistSort.entries.filter { it.name in prefs[SETLIST_SORT_REVERSED].orEmpty() }.toSet()
+    }
+
+    /** Selects [value], or reverses it when it is already selected. */
+    suspend fun selectSetlistSort(value: SetlistSort) {
+        store.edit { prefs ->
+            val current = SetlistSort.entries.firstOrNull { it.name == prefs[SETLIST_SORT] } ?: SetlistSort.RECENT
+            if (value == current) prefs.toggle(SETLIST_SORT_REVERSED, value.name) else prefs[SETLIST_SORT] = value.name
+        }
     }
 
     /** The practice metronome's settings, sanitized so a corrupt stored value still reads as a usable one. */
@@ -133,6 +142,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         private val LIBRARY_SORT = stringPreferencesKey("library_sort")
         private val LIBRARY_SORT_REVERSED = stringSetPreferencesKey("library_sort_reversed")
         private val SETLIST_SORT = stringPreferencesKey("setlist_sort")
+        private val SETLIST_SORT_REVERSED = stringSetPreferencesKey("setlist_sort_reversed")
         private val PRACTICE_START_TEMPO = intPreferencesKey("practice_start_tempo")
         private val PRACTICE_TS_NUM = intPreferencesKey("practice_ts_num")
         private val PRACTICE_TS_DEN = intPreferencesKey("practice_ts_den")
