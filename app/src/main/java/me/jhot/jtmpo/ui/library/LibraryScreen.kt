@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import me.jhot.jtmpo.ui.components.SortLabel
 import me.jhot.jtmpo.AppGraph
 import me.jhot.jtmpo.R
 import me.jhot.jtmpo.data.Song
@@ -155,7 +156,7 @@ fun LibraryScreen(graph: AppGraph, modifier: Modifier = Modifier) {
                             scrollToTop = true
                             vm.setSort(sort)
                         },
-                        label = { Text(if (sort in ui.reversed) reversedLabel else label) },
+                        label = { SortLabel(if (sort in ui.reversed) reversedLabel else label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color.White,
                             selectedLabelColor = Color.Black,
