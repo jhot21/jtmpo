@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -73,6 +74,16 @@ private val sortLabels = listOf(
 fun SetlistsScreen(graph: AppGraph, onOpen: (Long) -> Unit, modifier: Modifier = Modifier) {
     val vm: SetlistsViewModel = viewModel(factory = SetlistsViewModel.Factory(graph.repository, graph.settings))
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    // The list otherwise follows the row at the top to its new place, e.g. to the bottom when the order reverses.
+    // Only a chip tap sets this, so coming back to the screen keeps its scroll position.
+    var scrollToTop by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.sort, ui.reversed) {
+        if (scrollToTop) {
+            scrollToTop = false
+            listState.scrollToItem(0)
+        }
+    }
     val undo by vm.undo.collectAsStateWithLifecycle()
     val playback by graph.playback.state.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<Dialog?>(null) }
@@ -102,7 +113,10 @@ fun SetlistsScreen(graph: AppGraph, onOpen: (Long) -> Unit, modifier: Modifier =
                 sortLabels.forEach { (sort, label, reversedLabel) ->
                     FilterChip(
                         selected = ui.sort == sort,
-                        onClick = { vm.setSort(sort) },
+                        onClick = {
+                            scrollToTop = true
+                            vm.setSort(sort)
+                        },
                         label = { Text(if (sort in ui.reversed) reversedLabel else label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -118,7 +132,7 @@ fun SetlistsScreen(graph: AppGraph, onOpen: (Long) -> Unit, modifier: Modifier =
                     modifier = Modifier.padding(16.dp),
                 )
             }
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
+            LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
                 items(ui.setlists, key = { it.id }) { setlist ->
                     SetlistRow(
                         setlist,

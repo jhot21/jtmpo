@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -87,6 +88,16 @@ private val sortLabels = listOf(
 fun LibraryScreen(graph: AppGraph, modifier: Modifier = Modifier) {
     val vm: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory(graph.repository, graph.settings))
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    // The list otherwise follows the row at the top to its new place, e.g. to the bottom when the order reverses.
+    // Only a chip tap sets this, so coming back to the screen keeps its scroll position.
+    var scrollToTop by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.sort, ui.reversed) {
+        if (scrollToTop) {
+            scrollToTop = false
+            listState.scrollToItem(0)
+        }
+    }
     val setlists by vm.setlists.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -140,7 +151,10 @@ fun LibraryScreen(graph: AppGraph, modifier: Modifier = Modifier) {
                 sortLabels.forEach { (sort, label, reversedLabel) ->
                     FilterChip(
                         selected = ui.sort == sort,
-                        onClick = { vm.setSort(sort) },
+                        onClick = {
+                            scrollToTop = true
+                            vm.setSort(sort)
+                        },
                         label = { Text(if (sort in ui.reversed) reversedLabel else label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Color.White,
@@ -156,7 +170,7 @@ fun LibraryScreen(graph: AppGraph, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(16.dp),
                 )
             }
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
+            LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
                 items(ui.songs, key = { it.id }) { song ->
                     SongRow(
                         song,
